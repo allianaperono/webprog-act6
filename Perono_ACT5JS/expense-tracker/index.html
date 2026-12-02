@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expense Tracker</title>
+  <script defer src="script.js"></script>
+  <style>
+    :root {
+      --yellow: #f3e6a4;
+      --ink: #1d1d1d;
+      --muted: #7a7285;
+      --line: #bdbdbd;
+      --blue: #10b9e8;
+      --blue-soft: #7dd9f3;
+      --Food: #c3a1ee;
+      --Transport: #3fb0e8;
+      --Savings: #565d52;
+      --School-Supplies: #e8596a;
+      --All: #b57a45;
+      --error-bg: #ffd9d4;
+      --error-text: #8e1b12;
+      --ok-bg: #d8f3dc;
+      --ok-text: #1b5e2b;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      background: #fcfcfa;
+      color: var(--ink);
+      font-family: Arial, Helvetica, sans-serif;
+      line-height: 1.45;
+    }
+
+    button { font: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+    .page {
+      display: grid;
+      grid-template-columns: 170px 1fr;
+      min-height: 100vh;
+    }
+    .page.book-open { grid-template-columns: 1fr; }
+    .page.book-open .sidebar { display: none; }
+
+    /* ---------- Sidebar ---------- */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 22px 10px;
+      border-right: 2px dashed #8a8a8a;
+    }
+    .coin { width: 96px; height: auto; display: block; }
+    .brand {
+      margin: 4px 0 6px;
+      font-family: "Segoe Script", "Brush Script MT", "Comic Sans MS", cursive;
+      font-size: 1.3rem;
+      line-height: 1.5;
+      text-align: center;
+    }
+    .nav-btn {
+      width: 100%;
+      border: none;
+      cursor: pointer;
+      padding: 14px 6px;
+      border-radius: 18px;
+      background: var(--blue-soft);
+      color: #000;
+      font-weight: bold;
+      font-size: 1.05rem;
+      transition: background 0.15s;
+    }
+    .nav-btn:hover { background: #5ccdee; }
+    .nav-btn.active { background: var(--blue); }
+
+    /* ---------- Summary page ---------- */
+    .summary {
+      padding: 22px 24px;
+      background: #fdfdfb;
+      border-radius: 18px;
+    }
+    .summary-label { margin: 0; font-size: 1rem; color: #6b6b6b; }
+    .summary-total { margin: 0 0 18px; font-size: 2.2rem; font-weight: bold; overflow-wrap: anywhere; }
+    .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+    .bar-head { display: flex; justify-content: space-between; gap: 6px; font-size: 1.05rem; font-weight: bold; }
+    .bar-head span:last-child { font-weight: normal; color: #444; }
+    .bar-track { height: 14px; margin-top: 4px; background: #e6e2d5; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: var(--Food); }
+    .bar-fill.Food { background: var(--Food); }
+    .bar-fill.Transport { background: var(--Transport); }
+    .bar-fill.Savings { background: var(--Savings); }
+    .bar-fill.School-Supplies { background: var(--School-Supplies); }
+    .bar-percent { font-size: 0.9rem; color: #6b6b6b; }
+
+    /* ---------- Main area ---------- */
+    .main {
+      border-left: 2px solid #666;
+      margin-left: 12px;
+      padding: 14px;
+    }
+    .page.book-open .main { border-left: none; margin-left: 0; }
+
+    .container, .view {
+      background: var(--yellow);
+      border-radius: 26px;
+      padding: 24px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18);
+      min-height: calc(100vh - 28px);
+    }
+
+    .container { display: grid; grid-template-columns: 1fr; gap: 22px; align-content: center; }
+    @media (min-width: 721px) {
+      .container.open { grid-template-columns: 1fr minmax(250px, 34%); align-content: stretch; }
+    }
+
+    .shelf-wrap { align-self: center; display: grid; gap: 44px; }
+
+    .row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-around;
+      gap: 10px;
+      padding: 0 8px;
+      position: relative;
+      z-index: 1;
+    }
+  
+    .plank {
+      display: block;
+      width: 100%;
+      height: auto;
+      margin-top: calc(var(--u) * -0.1);
+      position: relative;
+      z-index: 0;
+    }
+
+
+    .pick {
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      background: none;
+      position: relative;
+      display: block;
+      transition: transform 0.15s;
+    }
+    .pick img, .deco { display: block; width: 100%; height: auto; pointer-events: none; }
+    .pick:hover { transform: translateY(-5px); }
+    .pick.active { transform: translateY(-14px); filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.28)); }
+
+    .container { --u: clamp(80px, 13vw, 160px); }         
+    .container.open { --u: clamp(60px, 9vw, 140px); }      
+    .book { width: var(--u); margin-bottom: 2px; }
+    .frame { width: calc(var(--u) * 0.75); margin-bottom: 2px; }
+    .plant { width: calc(var(--u) * 0.8); margin-bottom: 2px; }
+    .mug { width: calc(var(--u) * 0.73); margin-bottom: 2px; }
+
+   
+    .cover-text {
+      position: absolute;
+      left: 20%;
+      right: 4%;
+      top: 36%;
+      text-align: center;
+      font-family: "Segoe Script", "Brush Script MT", "Lucida Handwriting", "Comic Sans MS", cursive;
+      font-size: clamp(0.9rem, calc(var(--u) * 0.1), 1.5rem);
+      line-height: 1.05;
+      color: #2a0f3a;
+      pointer-events: none;
+    }
+
+
+
+    /* ---------- Right panel (detail view) ---------- */
+    .detail {
+      background: #fdfdfb;
+      border-left: 2px solid #777;
+      border-radius: 4px 18px 18px 4px;
+      padding: 18px 20px 22px;
+      order: -1;
+    }
+    @media (min-width: 721px) { .detail { order: 0; } }
+
+    .back-btn {
+      width: 42px; height: 42px;
+      border: none;
+      border-radius: 50%;
+      background: #000;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .back-btn svg { width: 22px; height: 22px; }
+
+    .detail h2 {
+      margin: 14px 0 6px;
+      font-size: 1.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.01em;
+    }
+
+    .expense-list { list-style: none; margin: 0; padding: 0; }
+    .expense-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 0;
+      border-top: 2px dashed var(--line);
+      font-size: 1.15rem;
+      font-weight: bold;
+    }
+    .entry-title { overflow-wrap: anywhere; }
+    .entry-cat { display: block; font-size: 0.75rem; color: var(--muted); font-weight: normal; }
+    .entry-amount { white-space: nowrap; }
+    .empty { color: var(--muted); font-weight: normal !important; font-size: 1rem !important; }
+
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-top: 2px dashed var(--line);
+      padding: 14px 0 16px;
+    }
+    .total-row span { color: var(--muted); }
+    #total, #all-total { font-size: 1.8rem; font-weight: bold; }
+
+    .add-to-btn {
+      width: 100%;
+      border: none;
+      cursor: pointer;
+      padding: 12px;
+      border-radius: 18px;
+      background: var(--blue-soft);
+      font-weight: bold;
+      color: #000;
+    }
+    .add-to-btn:hover { background: #5ccdee; }
+
+    /* ---------- Add New Expense page ---------- */
+    .view h2.view-title {
+      text-align: center;
+      font-size: clamp(1.9rem, 5vw, 2.7rem);
+      margin: 10px 0 24px;
+    }
+    .add-form { display: grid; gap: 16px; max-width: 420px; margin: 0 auto; }
+    .add-form label { display: grid; gap: 6px; font-weight: bold; }
+    .add-form input, .add-form select {
+      font: inherit;
+      color: #06222e;
+      background: var(--blue);
+      border: 2px solid transparent;
+      border-radius: 22px;
+      padding: 16px 20px;
+      font-size: 1.05rem;
+    }
+    .add-form input::placeholder { color: rgba(6, 34, 46, 0.6); }
+    .add-form button {
+      justify-self: center;
+      border: none;
+      cursor: pointer;
+      padding: 14px 44px;
+      border-radius: 22px;
+      background: var(--blue);
+      color: #06222e;
+      font-weight: bold;
+      font-size: 1.05rem;
+    }
+    .add-form button:hover { background: #0aa6d1; }
+
+    #error, #success {
+      max-width: 420px;
+      margin: 0 auto 16px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      font-size: 0.95rem;
+    }
+    #error { background: var(--error-bg); color: var(--error-text); }
+    #success { background: var(--ok-bg); color: var(--ok-text); }
+    #error:empty, #success:empty { display: none; }
+
+    /* ---------- All Expenses page (grid) ---------- */
+    .all-grid {
+      display: grid;
+      grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    .all-list-card { background: #fdfdfb; border-radius: 18px; padding: 20px 22px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .chip {
+      border: none;
+      cursor: pointer;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--blue-soft);
+      color: #000;
+      font-weight: bold;
+      font-size: 0.9rem;
+    }
+    .chip:hover { background: #5ccdee; }
+    .chip.active { background: var(--blue); }
+    .search {
+      width: 100%;
+      font: inherit;
+      padding: 10px 16px;
+      border: 2px solid var(--blue-soft);
+      border-radius: 999px;
+      background: #fff;
+      margin-bottom: 6px;
+    }
+    @media (max-width: 720px) {
+      .all-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+
+    @media (max-width: 720px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .sidebar {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        border-right: none;
+        border-bottom: 2px dashed #8a8a8a;
+        padding: 12px;
+      }
+      .coin { width: 56px; }
+      .brand { margin: 0; font-size: 1.05rem; flex: 1 1 calc(100% - 80px); text-align: left; }
+      .nav-btn { width: auto; flex: 1 1 28%; padding: 10px 6px; font-size: 0.95rem; }
+      .main { border-left: none; margin-left: 0; padding: 10px; }
+      .main, .container { min-width: 0; }
+      .container, .container.open { --u: min(20vw, 150px); }
+      .row { gap: 4px; padding: 0; }
+
+
+
+      .container.open .shelf-wrap { display: none; }
+      .container.open { padding: 12px; }
+      .detail { border-left: none; border-radius: 18px; min-height: calc(100vh - 48px); }
+      .container, .view { padding: 16px; min-height: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pick, .nav-btn { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page" id="page">
+
+    <nav class="sidebar" aria-label="Main menu">
+      <img class="coin" src="images/coin.png" alt="">
+      <p class="brand">Expense<br>Tracker</p>
+      <button type="button" class="nav-btn active" data-view="home">Home</button>
+      <button type="button" class="nav-btn" data-view="all">All Expenses</button>
+      <button type="button" class="nav-btn" data-view="add">Expense</button>
+
+    </nav>
+
+    <div class="main">
+
+      <!-- Home screen -->
+      <div class="container" id="container">
+
+        <div class="shelf-wrap" id="shelf">
+          <div>
+            <div class="row">
+              <button type="button" class="pick book" data-category="Food" aria-pressed="false" aria-label="Food expenses book">
+                <img src="images/food.png" alt="">
+              </button>
+              <button type="button" class="pick book" data-category="Transport" aria-pressed="false" aria-label="Transport expenses book">
+                <img src="images/transport.png" alt="">
+              </button>
+              <img class="deco plant" src="images/plant.png" alt="">
+            </div>
+            <img class="plank" src="images/shelf.png" alt="">
+          </div>
+
+          <div>
+            <div class="row">
+              <button type="button" class="pick book" data-category="Savings" aria-pressed="false" aria-label="Savings book">
+                <img src="images/savings.png" alt="">
+              </button>
+              <img class="deco frame" src="images/frame.png" alt="">
+              <img class="deco mug" src="images/mug.png" alt="">
+              <button type="button" class="pick book" data-category="School Supplies" aria-pressed="false" aria-label="School Supplies book">
+                <img src="images/others.png" alt="">
+                <span class="cover-text">School<br>Supplies</span>
+              </button>
+            </div>
+            <img class="plank" src="images/shelf.png" alt="">
+          </div>
+        </div>
+
+        <!-- Open book page (right side) -->
+        <aside class="detail" id="detail" hidden>
+          <button type="button" class="back-btn" id="back-btn" aria-label="Back to the shelf">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 12H6M11 6l-6 6 6 6"/>
+            </svg>
+          </button>
+          <h2 id="panel-title">Food</h2>
+          <p id="success" role="status"></p>
+          <ul id="expense-list" class="expense-list"></ul>
+          <div class="total-row">
+            <span>Total</span>
+            <div id="total">₱0.00</div>
+          </div>
+          <button type="button" class="add-to-btn" id="add-to-btn">+ Add expense</button>
+        </aside>
+      </div>
+
+      <!-- Add New Expense page -->
+      <section class="view" id="add-view" hidden>
+        <h2 class="view-title">Add New Expense</h2>
+        <p id="error" role="alert"></p>
+        <form id="expense-form" class="add-form" novalidate>
+          <label>
+            Title
+            <input type="text" id="title" placeholder="e.g. Lunch">
+          </label>
+          <label>
+            Amount (₱)
+            <input type="number" id="amount" step="0.01" placeholder="0.00">
+          </label>
+          <label>
+            Category
+            <select id="category">
+              <option value="Food">Food</option>
+              <option value="Transport">Transport</option>
+              <option value="Savings">Savings</option>
+              <option value="School Supplies">School Supplies</option>
+            </select>
+          </label>
+          <button type="submit">Add</button>
+        </form>
+      </section>
+
+      <!-- Summary page and All Expenses page -->
+      <section class="view" id="all-view" hidden>
+        <h2 class="view-title">All Expenses</h2>
+        <div class="all-grid">
+
+          <div class="summary" aria-label="Spending summary">
+            <p class="summary-label">Total spent</p>
+            <p class="summary-total" id="summary-total">₱0.00</p>
+            <ul class="bars" id="summary-bars"></ul>
+          </div>
+
+          <div class="all-list-card">
+            <div class="filters" id="all-filters" role="group" aria-label="Filter by category"></div>
+            <input type="search" id="all-search" class="search" placeholder="Search by title..." aria-label="Search expenses by title">
+            <ul class="expense-list" id="all-list"></ul>
+            <div class="total-row">
+              <span>Total</span>
+              <div id="all-total">₱0.00</div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+
+    </div>
+  </div>
+</body>
+</html>
